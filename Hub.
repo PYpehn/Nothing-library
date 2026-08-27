@@ -1,0 +1,206 @@
+local SugarLibrary = loadstring(game:HttpGetAsync('https://raw.githubusercontent.com/Yomkav2/Sugar-UI/refs/heads/main/Source'))();
+local Notification = SugarLibrary.Notification();
+Notification.new({
+    Title = "Notification",
+    Description = "test xD",
+    Duration = 5,
+    Icon = "bell-ring"
+})
+
+-- Custom gray theme
+local GrayTheme = {
+    Background = Color3.fromRGB(30, 30, 30),
+    Frame = Color3.fromRGB(40, 40, 40),
+    Accent = Color3.fromRGB(70, 70, 70),
+    Text = Color3.fromRGB(255, 255, 255),
+    SubText = Color3.fromRGB(180, 180, 180),
+    Title = Color3.fromRGB(255, 255, 255),
+    Border = Color3.fromRGB(50, 50, 50),
+    Hover = Color3.fromRGB(80, 80, 80),
+    ScrollBar = Color3.fromRGB(60, 60, 60),
+    CloseButton = Color3.fromRGB(90, 90, 90)
+}
+
+local Windows = SugarLibrary.new({
+    Title = "KOMI ULTRAS HUB",
+    Description = "nothing library",
+    Keybind = Enum.KeyCode.LeftControl,
+    Logo = 'http://www.roblox.com/asset/?id=13987595729',
+    ConfigFolder = "ExampleConfigs",
+    Theme = GrayTheme
+})
+
+-- Main frame transparency
+task.wait()
+local playerGui = game.Players.LocalPlayer.PlayerGui
+local sugarGui = playerGui:FindFirstChildWhichIsA("ScreenGui")
+if sugarGui then
+    local mainFrame = sugarGui:FindFirstChildOfClass("Frame")
+    if mainFrame then
+        mainFrame.BackgroundTransparency = 0.4
+    end
+end
+
+Windows.SetKeybind(Enum.KeyCode.RightControl)
+
+-- Tabs
+local TabFrame = Windows:NewTab({ Title = "Example", Description = "example tab", Icon = "house" })
+local ConfigTab = Windows:NewTab({ Title = "Configs", Description = "Config Management", Icon = "save" })
+local SecurityTab = Windows:NewTab({ Title = "Security", Description = "OpSec & Security Tools", Icon = "shield" })
+
+-- Sections
+local Section = TabFrame:NewSection({ Title = "Section", Icon = "list", Position = "Left" })
+local InfoSection = TabFrame:NewSection({ Title = "Information", Icon = "info", Position = "Right" })
+local CollapsibleSection = TabFrame:NewCollapsibleSection({ Title = "Collapsible", Icon = "folder", Position = "Left", DefaultOpen = true })
+local ConfigSection = ConfigTab:NewSection({ Title = "Config Tools", Icon = "file-cog", Position = "Left" })
+local SecuritySection = SecurityTab:NewSection({ Title = "OpSec", Icon = "lock", Position = "Left" })
+
+-- Fly System (unchanged)
+local player = game.Players.LocalPlayer
+local flying = false
+local flyBodyVelocity = nil
+local flyConnection = nil
+local flyCharacterAddedConn = nil
+
+local function stopFly()
+    flying = false
+    if flyBodyVelocity then flyBodyVelocity:Destroy(); flyBodyVelocity = nil end
+    if flyConnection then flyConnection:Disconnect(); flyConnection = nil end
+    local char = player.Character
+    if char then
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then hrp.AssemblyLinearVelocity = Vector3.new(0,0,0) end
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.PlatformStand = false end
+    end
+end
+
+local function startFly()
+    if flying then return end
+    local char = player.Character
+    if not char then player.CharacterAdded:Wait(); char = player.Character end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid then return end
+    flying = true
+    humanoid.PlatformStand = true
+    flyBodyVelocity = Instance.new("BodyVelocity")
+    flyBodyVelocity.MaxForce = Vector3.new(4000, 4000, 4000)
+    flyBodyVelocity.Velocity = Vector3.new(0,0,0)
+    flyBodyVelocity.Parent = hrp
+    flyConnection = game:GetService("RunService").Heartbeat:Connect(function()
+        if not flying or not hrp or not hrp.Parent then stopFly(); return end
+        local moveDirection = humanoid.MoveDirection
+        if moveDirection.Magnitude > 0 then
+            local camera = game.Workspace.CurrentCamera
+            local forward = camera.CFrame.LookVector
+            local right = camera.CFrame.RightVector
+            forward = Vector3.new(forward.X, 0, forward.Z).Unit
+            right = Vector3.new(right.X, 0, right.Z).Unit
+            local moveVec = (forward * moveDirection.Z + right * moveDirection.X) * 50
+            flyBodyVelocity.Velocity = Vector3.new(moveVec.X, 0, moveVec.Z)
+        else
+            flyBodyVelocity.Velocity = Vector3.new(0, 0, 0)
+        end
+    end)
+    if flyCharacterAddedConn then flyCharacterAddedConn:Disconnect() end
+    flyCharacterAddedConn = player.CharacterAdded:Connect(function(newChar)
+        if flying then
+            task.wait(0.1)
+            local newHrp = newChar:FindFirstChild("HumanoidRootPart")
+            local newHumanoid = newChar:FindFirstChildOfClass("Humanoid")
+            if newHrp and newHumanoid then stopFly(); startFly() end
+        end
+    end)
+end
+
+local function toggleFly(enabled) if enabled then startFly() else stopFly() end end
+
+-- UI Widgets (examples)
+Section:NewToggle({ Title = "Toggle", Name = "Toggle1", Default = false, Callback = function(tr) print(tr) end })
+Section:NewToggle({ Title = "Auto Farm", Name = "AutoFarm", Default = false, Callback = function(tr) print(tr) end })
+Section:NewButton({ Title = "Kill All", Callback = function() Notification.new({Title="Killed", Description="10", Duration=5, Icon="sword"}); print('killed') end })
+Section:NewButton({ Title = "Hit All", Callback = function() Notification.new({Title="Hit All", Description="All targets hit!", Duration=5, Icon="crosshair"}); print('hit all') end })
+Section:NewButton({ Title = "Teleport", Callback = function() print('tp') end })
+Section:NewSlider({ Title = "Slider", Name = "Slider1", Min = 10, Max = 50, Default = 25, Callback = function(a) print(a) end })
+Section:NewSlider({ Title = "WalkSpeed", Name = "WalkSpeed", Min = 15, Max = 50, Default = 16, Callback = function(a) print(a) end })
+Section:NewKeybind({ Title = "Keybind", Name = "Keybind1", Default = Enum.KeyCode.RightAlt, Callback = function(a) print(a) end })
+Section:NewKeybind({ Title = "Auto Combo", Name = "AutoCombo", Default = Enum.KeyCode.T, Callback = function(a) print(a) end })
+Section:NewToggle({ Title = "Fly", Name = "Fly", Default = false, Callback = toggleFly })
+Section:NewDropdown({ Title = "Method", Name = "Method", Data = {"Teleport","Locker","Auto"}, Default = "Auto", Callback = function(a) print(a) end })
+
+-- Config section
+local configNames = Windows.ListConfigs()
+local configDropdown = ConfigSection:NewDropdown({ Title = "Configs", Data = configNames, Default = configNames[1] or "None", Callback = function(a) print("Selected config: " .. a) end })
+local configNameTextbox = ConfigSection:NewTextbox({ Title = "Config Name", Default = "", FileType = "", Callback = function(name) print("Entered name: " .. name) end })
+ConfigSection:NewButton({ Title = "Create Config", Callback = function() local newName = configNameTextbox.Get(); if newName and newName ~= "" then Windows.SaveConfig(newName); configNames = Windows.ListConfigs(); configDropdown.Refresh(configNames); print("Created config: " .. newName) end end })
+ConfigSection:NewButton({ Title = "Load Config", Callback = function() local selected = configDropdown.Get(); if selected then Windows.LoadConfig(selected); print("Loaded config: " .. selected) end end })
+ConfigSection:NewButton({ Title = "Delete Config", Callback = function() local selected = configDropdown.Get(); if selected then delfile(Windows.ConfigFolder .. "/" .. selected .. ".json"); configNames = Windows.ListConfigs(); configDropdown.Refresh(configNames); print("Deleted config: " .. selected) end end })
+ConfigSection:NewButton({ Title = "Refresh Configs", Callback = function() configNames = Windows.ListConfigs(); configDropdown.Refresh(configNames); print("Configs refreshed") end })
+ConfigSection:NewKeybind({ Title = "UI Toggle Key", Name = "UIToggleKey", Default = Enum.KeyCode.RightControl, Callback = function(key) Windows.SetKeybind(key); print("UI toggle key set to: " .. key.Name) end })
+
+-- Info section
+InfoSection:NewTitle("UI by CATSUS")
+InfoSection:NewTitle("Modified by Yomka")
+InfoSection:NewButton({ Title = "Discord", Callback = function() print("https://discord.gg/PKdh229jqg") end })
+local statusLabel = InfoSection:NewLabel("Status: Offline")
+InfoSection:NewImage({ ImageId = "rbxassetid://74410558260821" })
+
+-- Collapsible section
+CollapsibleSection:NewToggle({ Title = "Toggle in Collapsible", Name = "ToggleCollapsible", Default = true, Callback = function(tr) print(tr) end })
+CollapsibleSection:NewButton({ Title = "Button in Collapsible", Callback = function() print("clicked in collapsible") end })
+CollapsibleSection:NewImage({ ImageId = "rbxassetid://74410558260821" })
+
+-- Security Toggles
+SecuritySection:NewToggle({
+    Title = "Invisible",
+    Name = "Invisible",
+    Default = false,
+    Callback = function(enabled)
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            for _, part in pairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.Transparency = enabled and 1 or 0
+                end
+            end
+        end
+    end,
+})
+
+SecuritySection:NewToggle({
+    Title = "Hide User",
+    Name = "HideUser",
+    Default = false,
+    Callback = function(enabled)
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            local humanoid = char:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid.NameDisplayDistance = enabled and 0 or 100
+            end
+            for _, gui in pairs(char:GetDescendants()) do
+                if gui:IsA("BillboardGui") then
+                    gui.Enabled = not enabled
+                end
+            end
+        end
+    end,
+})
+
+SecuritySection:NewButton({
+    Title = "opsec",
+    Callback = function()
+        spawn(function()
+            for i = 1, 100 do
+                Notification.new({ Title = "Larper", Description = "Security alert #" .. i, Duration = 1, Icon = "alert-triangle" })
+                task.wait(0.05)
+            end
+        end)
+    end,
+})
+
+-- Status update
+statusLabel.Set("Status: YOMKA SASAT")
+wait(4)
+statusLabel.Set("Status: YOMKA ON TOP")
